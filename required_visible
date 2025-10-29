@@ -1,1 +1,173 @@
+procedure required_visible (p_uu_seq_id varchar2) is
+    v_ui_id                   varchar2(4000); 
+    v_call_mode               varchar2(4000);
+    v_page_id                 varchar2(4000);
+    v_entry_for               varchar2(4000);
+    v_org_id                  varchar2(4000);
+    v_org_loc_id              varchar2(4000);
+    v_login_id                varchar2(30);
+    v_exception_exit          exception;
+    v_sku_exit                exception;
+    v_entry_id_prefix         varchar2(4000);
+    v_req_entry_for           varchar2(4000);
+    v_req_entry_id_prefix_str varchar2(4000);
+    v_container_id            ui_box.container_id%type;
+    v_box_id                  ui_box.box_id%type;
+    vv_container_id           ui_box.container_id%type;
+    vv_box_id                 ui_box.box_id%type;
+    v_entry_flag              varchar2(1);
+    v_main_object_id          varchar2(4000);
+    v_main_page_id            varchar2(4000);
+    v_subscription_id         varchar2(4000); 
+    v_purm_pr_a               varchar2(10);
+    v_purm_rfq_a              varchar2(10);
+    v_purm_pq_a               varchar2(10);
+    v_purm_pc_a               varchar2(10);   
+    v_sqlerrm_value           varchar2(4000); 
+    v_ui_table_name           ui_data.ui_table_name%type;
+    v_json_column_name        ui_data.json_column_name%type;
+  begin              
+    select org_id,org_loc_id,login_id,subscription_id
+      into v_org_id,v_org_loc_id,v_login_id,v_subscription_id
+      from json_java_console
+     where uu_seq_id = p_uu_seq_id;              
+     
+    begin
+      select ui_id,entry_for,main_page_id,main_object_id,page_id
+        into v_ui_id,v_entry_for,v_main_page_id,v_main_object_id,v_page_id
+        from json_event 
+      where uu_seq_id=p_uu_seq_id;
+    exception when others then
+     v_ui_id := null; v_entry_for := null; v_main_page_id := null; v_main_object_id := null; v_page_id := null; 
+    end; 
+          
+    begin
+      select j.call_mode into v_call_mode from json_page_mode_parameters j where j.uu_seq_id = p_uu_seq_id ;
+    exception when others then
+      v_call_mode := null;
+    end;
+     
+    select a.container_id,a.box_id into v_container_id,v_box_id from ui_box a where a.page_id=v_page_id and a.box_widget_key='MULTI_HEADER'; 
+       
+    select a.container_id,a.box_id into vv_container_id,vv_box_id from ui_box a where a.page_id= v_page_id and a.box_widget_key='SKU_INFO';
 
+   -- select a.box_id into v_box_id from ui_box a where a.page_id= v_main_page_id and a.container_id =v_container_id and a.box_widget_key='MULTI_HEADER';   
+        
+    begin
+      select m.entry_id_prefix into v_entry_id_prefix from json_th m where m.uu_seq_id = p_uu_seq_id;
+       v_entry_flag:='Y';
+    exception when others then
+       v_entry_id_prefix:=null;
+    end;  
+    /* add by @ PIYUSH
+    extract call_ui_id through json_event for getting ui_table_name, json_column_name 
+    extract entry_id_prefix from json_table of specific form
+    ON DATE 25-10-2025.*/
+    if v_entry_id_prefix is null
+    then
+      select d.ui_table_name,d.json_column_name
+        into v_ui_table_name,v_json_column_name
+        from ui_data d
+       where exists (select 1
+                       from json_event je
+                      where je.uu_seq_id = p_uu_seq_id
+                        and je.call_ui_id = d.ui_id);
+      
+      begin
+        execute immediate 'select '||v_json_column_name||' from '||v_ui_table_name||' where uu_seq_id = '||''''||p_uu_seq_id||''''||'' into v_entry_id_prefix ;
+        v_entry_flag:='Y';
+      exception when others then
+        v_entry_id_prefix := null;
+      end;  
+    end if;
+    
+    if v_entry_id_prefix is null then  --- for edit button
+       begin
+         select h.entry_id_prefix 
+           into v_entry_id_prefix
+           from pur_ord_th h
+          where exists (select 1 
+                          from json_report a
+                         where a.uu_seq_id=p_uu_seq_id
+                           and a.entry_id=h.entry_id
+                           and a.revision_id=h.revision_id);
+          v_entry_flag:='N';                                 
+       exception when others then
+         v_sqlerrm_value:=substr(sqlerrm,1,4000);
+         pkg_raw_agent.status(p_uu_seq_id,'RED',v_sqlerrm_value||'- entry_id_prefix');
+       end;  
+    end if;                               
+     
+    global_validation.req_entry_prefix(p_uu_seq_id,v_entry_for,v_entry_id_prefix,v_req_entry_for,v_req_entry_id_prefix_str);
+    
+    if v_req_entry_for = 'PURM_PR_A' then 
+    v_purm_pr_a:='true';
+    v_purm_rfq_a:='false';
+    v_purm_pq_a:='false'; 
+    v_purm_pc_a:='false';
+    elsif v_req_entry_for = 'PURM_RFQ_A' then
+    v_purm_pr_a:='false';
+    v_purm_rfq_a:='true';
+    v_purm_pq_a:='false'; 
+    v_purm_pc_a:='false';
+    elsif v_req_entry_for = 'PURM_PQ_A' then
+    v_purm_pr_a:='false';
+    v_purm_rfq_a:='false';
+    v_purm_pq_a:='true'; 
+    v_purm_pc_a:='false';
+    elsif v_req_entry_for = 'PURM_PC_A' then
+    v_purm_pr_a:='false';
+    v_purm_rfq_a:='false';
+    v_purm_pq_a:='false'; 
+    v_purm_pc_a:='true';
+    end if;
+
+/*v_entry_for='PUR'
+v_req_entry_for ='REQ'
+
+
+
+pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'PR_FOR_PURCHASE_ORDER','PR For Purchase Order',v_purm_pr_a,'true','JSON_TH',null,null,null,'0xE683',null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_REQ_ENTRY_ID','',v_purm_pr_a,'true','JSON_TB',null,null,null,null,null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_REQ_REVID','',v_purm_pr_a,'true','JSON_TB',null,null,null,null,null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_REQ_ENTRY_SEQ','',v_purm_pr_a,'true','JSON_TB',null,null,null,null,null,null);
+       */
+   
+
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'PR_FOR_PURCHASE_ORDER','PR For Purchase Order',v_purm_pr_a,'true',/*'JSON_TH'*/ null,null,null,null,'0xE683',null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_REQ_ENTRY_ID','',v_purm_pr_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_REQ_REVID','',v_purm_pr_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_REQ_ENTRY_SEQ','',v_purm_pr_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+       
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'RFQ_FOR_PURCHASE_ORDER','RFQ For Purchase Order',v_purm_rfq_a,'true',/*'JSON_TH'*/ null,null,null,null,'0xE683',null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_RFQ_ENTRY_ID','',v_purm_rfq_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_RFQ_REVID','',v_purm_rfq_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+   pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_RFQ_ENTRY_SEQ','',v_purm_rfq_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+       
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'QUOT_FOR_PURCHASE_ORDER','Quotation For Purchase Order',v_purm_pq_a,'true',/*'JSON_TH'*/ null,null,null,null,'0xE683',null,null);
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_QUOT_ENTRY_ID','',v_purm_pq_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_QUOT_REVID','',v_purm_pq_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_QUOT_ENTRY_SEQ','',v_purm_pq_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+    
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'CONT_FOR_PURCHASE_ORDER','Contract For Purchase Order',v_purm_pc_a,'true',/*'JSON_TH'*/ null,null,null,null,'0xE683',null,null);
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_CONT_ENTRY_ID','',v_purm_pc_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_CONT_REVID','',v_purm_pc_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);
+    pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,vv_container_id,vv_box_id,'PUR_CONT_ENTRY_SEQ','',v_purm_pc_a,'true',/*'JSON_TB'*/null,null,null,null,null,null,null);  
+    
+    
+    
+
+    
+    if v_entry_flag='N' then
+      pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'PR_FOR_PURCHASE_ORDER','','false','true','JSON_TH',null,null,null,'0xE683',null,null);
+      pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'RFQ_FOR_PURCHASE_ORDER','','false','true','JSON_TH',null,null,null,'0xE683',null,null);
+      pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'QUOT_FOR_PURCHASE_ORDER','','false','true','JSON_TH',null,null,null,'0xE683',null,null);
+      pkg_raw_agent.set_widget_property(p_uu_seq_id,v_main_page_id,v_container_id,v_box_id,'CONT_FOR_PURCHASE_ORDER','','false','true','JSON_TH',null,null,null,'0xE683',null,null);
+    end if;
+    
+    commit;
+      
+  exception when others then
+     v_sqlerrm_value:=substr(sqlerrm,1,4000);
+     pkg_raw_agent.status(p_uu_seq_id,'RED',V_sqlerrm_value); 
+  end required_visible ;

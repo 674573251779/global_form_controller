@@ -1,0 +1,1409 @@
+procedure get_row_cal(p_uu_seq_id varchar2) is 
+    v_aqt1                 number;
+    v_aqt2                 number;
+    v_aqt3                 number;
+    v_aqt4                 number;
+    v_afcrate1             number;
+    v_afcrate2             number;
+    v_afcrate3             number;
+    v_afcrate4             number;
+    v_arate1               number;
+    v_arate2               number;
+    v_arate3               number;
+    v_arate4               number;
+    v_afcamt1              number;
+    v_afcamt2              number;
+    v_afcamt3              number;
+    v_afcamt4              number;
+    v_aamt1                number;
+    v_aamt2                number;
+    v_aamt3                number;
+    v_aamt4                number;
+    v_cf1                  number;
+    v_cf2                  number;
+    v_cf3                  number;
+    v_cf4                  number;  
+    v_cf1_master           number;
+    v_cf2_master           number;
+    v_cf3_master           number;
+    v_cf4_master           number;
+    v_bqt                  number; 
+    v_bamt                 number;
+    v_on_blur_widget_key   varchar2(4000);
+    v_fc_decimal_point     number;
+    v_lc_decimal_point     number;
+    v_org_loc_id           varchar2(30);
+    v_org_id               varchar2(30);
+    v_fc_currency_id       varchar2(5);
+    v_lc_currency_id       varchar2(5);
+    v_entry_seq            number;
+    v_idx            number;
+    v_sku_id               varchar2(30);
+    v_auom1                varchar2(5);
+    v_auom2                varchar2(5);
+    v_auom3                varchar2(5);
+    v_auom4                varchar2(5);
+    v_disc_type            varchar2(100);
+    v_buom                 varchar2(5);
+    v_bfcrate              number;
+    v_brate                number;
+    v_bfcamt               number;
+    v_mrp                  number;
+    v_round1               number;
+    v_round2               number;
+    v_round3               number;
+    v_round4               number;
+    v_msg                  varchar2(1000); 
+    v_xr_rate              number;
+    v_cf_fix_flag1         varchar2(10); 
+    v_cf_stock_valid_flag1 varchar2(10); 
+    v_cf_fix_flag2         varchar2(10); 
+    v_cf_stock_valid_flag2 varchar2(10); 
+    v_cf_fix_flag3         varchar2(10); 
+    v_cf_stock_valid_flag3 varchar2(10); 
+    v_cf_fix_flag4         varchar2(10); 
+    v_cf_stock_valid_flag4 varchar2(10); 
+    v_bfcrate_discount     number;
+    v_brate_discount       number;
+    v_bfcrate_shipping     number;
+    v_brate_shipping       number;
+    v_bfcrate_mrp          number;          
+    v_brate_mrp            number;
+    v_afcrate1_discount    number;
+    v_afcrate2_discount    number;
+    v_afcrate3_discount    number;
+    v_afcrate4_discount    number;
+    v_arate1_discount      number;
+    v_arate2_discount      number;
+    v_arate3_discount      number;
+    v_arate4_discount      number;
+    v_afcrate1_shipping    number;
+    v_afcrate2_shipping    number;
+    v_afcrate3_shipping    number;
+    v_afcrate4_shipping    number;
+    v_arate1_shipping      number;
+    v_arate2_shipping      number;
+    v_arate3_shipping      number;
+    v_arate4_shipping      number;
+    v_afcrate1_mrp         number;
+    v_afcrate2_mrp         number;
+    v_afcrate3_mrp         number;
+    v_afcrate4_mrp         number;
+    v_arate1_mrp           number;
+    v_arate2_mrp           number;
+    v_arate3_mrp           number;
+    v_arate4_mrp           number;
+    v_select               varchar2(4000);
+    v_rowcount             number;
+    v_json_amt_th          varchar2(4000);
+    v_amt_cal_uom          varchar2(5);
+    v_login_id             varchar2(30);
+    v_subscription_id      varchar2(100);
+    v_amt_id               varchar2(30);
+    v_hsn_sac              varchar2(30);
+    v_tax_id               varchar2(30);
+    v_currency_id          varchar2(30);
+    v_exception_common     exception;
+    v_reqd_valid_bqt       number;
+    v_red_count            number;
+    v_main_page_id         varchar2(30);
+    v_ui_id                varchar2(30);
+    vv_select              varchar2(1000);
+    v_widget_key_str       varchar2(10000);
+    v_page_id              ui_page.page_id%type;
+    v_sqlerrm_value        varchar2(4000);
+    v_rec                  global_dropdown_v2.json_tb_value_rec;
+    v_ui_table_name        ui_data.ui_table_name%type;
+  begin 
+                       
+    select j.widget_key,j.page_id 
+      into v_on_blur_widget_key,v_page_id 
+      from json_event j 
+     where j.uu_seq_id=p_uu_seq_id;
+      
+    begin 
+      select org_id,org_loc_id,login_id,subscription_id
+        into v_org_id,v_org_loc_id,v_login_id,v_subscription_id
+        from json_java_console
+       where uu_seq_id = p_uu_seq_id;
+    exception when others then
+      v_org_id := null; v_org_loc_id := null; 
+    end;   
+    /*add by @piyush
+     add json_pur_ord_th_v instead of json_tb.*/
+    begin 
+        select d.ui_table_name
+           into v_ui_table_name
+           from ui_data d
+          where exists (select 1
+                   from json_event je
+                  where je.uu_seq_id = p_uu_seq_id
+                    and je.calling_from_ui_id = d.ui_id);
+      exception when no_data_found then
+        begin
+          select d.ui_table_name
+             into v_ui_table_name
+             from ui_data d
+            where exists (select 1
+                     from json_event je
+                    where je.uu_seq_id = p_uu_seq_id
+                      and je.call_ui_id = d.ui_id);
+        exception when others then
+          v_ui_table_name := null;
+        end;                
+      end; 
+      
+    begin
+      execute immediate 'select h.currency_id,h.sku_id,h.amt_id,h.hsn_sac,h.tax_id,h.currency_id,h.xr_rate
+        from '||v_ui_table_name||' h
+       where h.uu_seq_id = '||''''||p_uu_seq_id||''''||'' into v_fc_currency_id,v_sku_id,v_amt_id,v_hsn_sac,v_tax_id,v_currency_id,v_xr_rate;
+    exception when others then  
+       v_fc_currency_id := null; v_sku_id := null; v_amt_id := null; v_hsn_sac := null; v_tax_id := null; v_currency_id := null; v_xr_rate := null;   
+   end;
+    
+    if v_sku_id is null then
+      pkg_raw_agent.status(p_uu_seq_id,'RED','Please fil Sku name');
+      raise v_exception_common;
+    end if;
+    
+    if v_amt_id is null then
+      pkg_raw_agent.status(p_uu_seq_id,'RED','Please fil Amount name');
+      raise v_exception_common;
+    end if;
+    
+    if v_hsn_sac is null then
+      pkg_raw_agent.status(p_uu_seq_id,'RED','Please fil HSN');
+      raise v_exception_common;
+    end if;
+    
+    if v_tax_id is null then
+      pkg_raw_agent.status(p_uu_seq_id,'RED','Please fil Tax name');
+      raise v_exception_common;
+    end if;
+    
+    if v_currency_id is null then
+      pkg_raw_agent.status(p_uu_seq_id,'RED','Please fil Currency name');
+      raise v_exception_common;
+    end if;
+    
+    if v_xr_rate is null then
+      pkg_raw_agent.status(p_uu_seq_id,'RED','Please fil XR rate');
+      raise v_exception_common;
+    end if;
+    
+    
+    
+    begin   
+     select ol.currency_id
+       into v_lc_currency_id
+       from org_loc ol 
+      where ol.org_loc_id = v_org_loc_id
+        and ol.org_id = v_org_id;
+     exception when others then  
+       v_lc_currency_id := null;
+    end;    
+    
+    begin
+       select a.decimal_point into v_fc_decimal_point from dd_currencys a where a.currency_id = v_fc_currency_id;
+    exception when others then
+      v_sqlerrm_value:=substr(sqlerrm,1,4000);
+      pkg_raw_agent.status(p_uu_seq_id,'RED',V_sqlerrm_value||' '||'v_fc_decimal_point');
+    end;  
+    
+    begin
+      select a.decimal_point into v_lc_decimal_point from dd_currencys a where a.currency_id = v_lc_currency_id ;
+    exception when others then
+      v_sqlerrm_value:=substr(sqlerrm,1,4000);
+      pkg_raw_agent.status(p_uu_seq_id,'RED',V_sqlerrm_value||' '||'v_lc_decimal_point');
+    end;    
+    ------------------ok above  
+    ---- currenecy calculation 
+      if v_fc_currency_id <> v_lc_currency_id then
+         v_lc_decimal_point:=v_fc_decimal_point;
+      end if;
+      
+  
+       v_rec := global_dropdown_v2.json_tb_value(p_uu_seq_id,v_ui_table_name);
+       
+       
+      /* begin
+         select a.idx,a.org_id,a.org_loc_id,a.entry_seq,sku_id,auom1,auom2,auom3,auom4,aqt1,aqt2,aqt3,aqt4,afcrate1,afcrate2,afcrate3,afcrate4,
+               arate1,arate2,arate3,arate4,afcamt1,afcamt2,afcamt3,afcamt4,aamt1,aamt2,aamt3,aamt4,disc_type,buom,cf1,cf2,cf3,cf4,bqt,
+               bfcrate,brate,bfcamt,bamt,mrp,xr_rate,bfcrate_discount,brate_discount,bfcrate_shipping,brate_shipping,bfcrate_mrp,
+               brate_mrp,afcrate1_discount,afcrate2_discount,afcrate3_discount,afcrate4_discount,arate1_discount,arate2_discount,
+               arate3_discount,arate4_discount,afcrate1_shipping,afcrate2_shipping,afcrate3_shipping,afcrate4_shipping,arate1_shipping,
+               arate2_shipping,arate3_shipping,arate4_shipping,afcrate1_mrp,afcrate2_mrp,afcrate3_mrp,afcrate4_mrp,arate1_mrp,arate2_mrp,
+               arate3_mrp,arate4_mrp   
+          into v_idx,v_org_id,v_org_loc_id,v_entry_seq,v_sku_id,v_auom1,v_auom2,v_auom3,v_auom4,v_aqt1,v_aqt2,v_aqt3,v_aqt4,v_afcrate1,
+               v_afcrate2,v_afcrate3,v_afcrate4,v_arate1,v_arate2,v_arate3,v_arate4,v_afcamt1,v_afcamt2,v_afcamt3,v_afcamt4,v_aamt1,
+               v_aamt2,v_aamt3,v_aamt4,v_disc_type,v_buom,v_cf1,v_cf2,v_cf3,v_cf4,v_bqt,v_bfcrate,v_brate,v_bfcamt,v_bamt,v_mrp,v_xr_rate,
+               v_bfcrate_discount,v_brate_discount,v_bfcrate_shipping,v_brate_shipping,v_bfcrate_mrp,v_brate_mrp,v_afcrate1_discount,v_afcrate2_discount,
+               v_afcrate3_discount,v_afcrate4_discount,v_arate1_discount,v_arate2_discount,v_arate3_discount,v_arate4_discount,v_afcrate1_shipping,
+               v_afcrate2_shipping,v_afcrate3_shipping,v_afcrate4_shipping,v_arate1_shipping,v_arate2_shipping,v_arate3_shipping,v_arate4_shipping,
+               v_afcrate1_mrp,v_afcrate2_mrp,v_afcrate3_mrp,v_afcrate4_mrp,v_arate1_mrp,v_arate2_mrp,v_arate3_mrp,v_arate4_mrp     
+          from json_tb a
+         where a.uu_seq_id = p_uu_seq_id;
+         
+         v_rowcount:=sql%rowcount;
+         
+        exception when others then
+           v_sqlerrm_value := substr(sqlerrm,1,4000);
+            pkg_raw_agent.status(p_uu_seq_id,'RED',v_sqlerrm_value||' json_all_data');
+        end;  */
+         
+ 
+        
+     ----------------------------------------
+      begin 
+        -----------------------------
+
+     ---  if v_cf_fix_flag is null then
+       -- select m.cf_fix_flag,m.cf_stock_valid_flag into v_cf_fix_flag,v_cf_stock_valid_flag
+       -- from m_sku m where m.sku_id=v_sku_id;
+      ---  end if;
+
+
+      begin
+        select m.round1,m.round2,m.round3,m.round4,cf_fix_flag1,cf_stock_valid_flag1,cf_fix_flag2,cf_stock_valid_flag2,cf_fix_flag3,cf_stock_valid_flag3,
+               cf_fix_flag4,cf_stock_valid_flag4,cf1,cf2,cf3,cf4
+          into v_round1,v_round2,v_round3,v_round4,v_cf_fix_flag1,v_cf_stock_valid_flag1,v_cf_fix_flag2,v_cf_stock_valid_flag2,v_cf_fix_flag3,v_cf_stock_valid_flag3,
+               v_cf_fix_flag4,v_cf_stock_valid_flag4,v_cf1_master,v_cf2_master,v_cf3_master,v_cf4_master
+          from m_sku_asu_uom m where m.sku_id=v_sku_id;
+      exception when others then
+        v_round1 := null; v_round2 := null; v_round3 := null; v_round4 := null; v_cf_fix_flag1 := null; 
+        v_cf_stock_valid_flag1 := null; v_cf_fix_flag2 := null; v_cf_stock_valid_flag2 := null; v_cf_fix_flag3 := null; 
+        v_cf_stock_valid_flag3 := null; v_cf_fix_flag4 := null; v_cf_stock_valid_flag4 := null; v_cf1_master := null; 
+        v_cf2_master := null; v_cf3_master := null; v_cf4_master := null; 
+      end;
+      
+
+         if v_cf_fix_flag1='MASTER' then v_cf1:=v_cf1_master; end if;
+         if v_cf_fix_flag2='MASTER' then v_cf2:=v_cf2_master; end if;
+         if v_cf_fix_flag3='MASTER' then v_cf3:=v_cf3_master; end if;
+         if v_cf_fix_flag4='MASTER' then v_cf4:=v_cf4_master; end if;
+         
+     
+        if nvl(v_round1,0)=0 then v_round1:=10;  end if;
+        if nvl(v_round2,0)=0 then v_round2:=10;  end if;
+        if nvl(v_round3,0)=0 then v_round3:=10;  end if;
+        if nvl(v_round4,0)=0 then v_round4:=10;  end if;
+        if nvl(v_cf1,0)=0 then v_cf1:=1; end if;
+        if nvl(v_cf2,0)=0 then v_cf2:=1; end if;
+        if nvl(v_cf3,0)=0 then v_cf3:=1;  end if;
+        if nvl(v_cf4,0)=0 then v_cf4:=1; end if;
+        
+      ---- ask question to on aqty on blur its (do you want to change cf or qty(all))
+        if v_on_blur_widget_key='AQT1' and v_cf_fix_flag1='MANUAL' then
+            v_cf1:=round(v_bqt/v_aqt1,10);
+        elsif v_on_blur_widget_key='AQT2' and v_cf_fix_flag2='MANUAL' then
+            v_cf2:=round(v_bqt/v_aqt2,10);
+        elsif v_on_blur_widget_key='AQT3' and v_cf_fix_flag3='MANUAL' then
+            v_cf3:=round(v_bqt/v_aqt3,10);
+        elsif v_on_blur_widget_key='AQT4' and v_cf_fix_flag4='MANUAL' then
+            v_cf4:=round(v_bqt/v_aqt4,10);
+        end if;
+        
+
+          --------------------
+     
+           if v_auom1=v_buom then 
+              v_cf1:=1;  
+          else v_cf1:=v_cf1;
+          end if;
+          
+             
+       if v_on_blur_widget_key='AUOM1' then  
+          if v_auom1=v_buom then 
+              v_cf1:=1;
+           v_bfcrate:=v_afcrate1*v_cf1;
+           v_brate:= (v_afcrate1*v_xr_rate)/v_cf1;   
+              
+              
+          else v_cf1:=v_cf1;
+            v_bfcrate:=v_afcrate1/v_cf1;
+            v_brate:= (v_afcrate1*v_xr_rate)/v_cf1;
+           
+          end if; 
+            
+          if v_buom is not null then
+             v_bqt:=round(v_cf1*v_aqt1,10);
+           end if; 
+       end if;
+         
+          if v_on_blur_widget_key='BQT' then
+           if v_auom1=v_buom then 
+              v_cf1:=1;
+              v_bfcrate:=v_afcrate1*v_cf1;
+              v_brate:= (v_afcrate1*v_xr_rate)/v_cf1;   
+              
+              
+           else v_cf1:=v_cf1;
+                v_bfcrate:=v_afcrate1/v_cf1;
+                v_brate:= (v_afcrate1*v_xr_rate)/v_cf1;
+           end if;          
+                      
+                if v_auom1 is not null then 
+                v_aqt1:=round(v_bqt/v_cf1,v_round1);
+                end if;
+                        
+                if v_auom2 is not null then
+                v_aqt2:=round(v_bqt/v_cf2,v_round2); 
+                end if;
+                
+                if v_auom3 is not null then
+                v_aqt3:=round(v_bqt/v_cf3,v_round3);
+                end if;
+                
+                      
+                if v_auom4 is not null then
+                v_aqt4:=round(v_bqt/v_cf4,v_round4);
+                end if;
+
+          end if;
+            
+        ------------------------
+          if v_on_blur_widget_key='AQT1' then
+            
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if; 
+            
+                if v_buom is not null then
+                v_bqt:=round(v_cf1*v_aqt1,10);
+                end if; 
+                     
+           v_bfcrate:=v_afcrate1*v_xr_rate;
+           v_brate:= (v_afcrate1*v_xr_rate)/v_cf1;
+           
+                if v_auom2 is not null then
+                v_aqt2:=round(v_bqt/v_cf2,v_round2);
+                end if;
+                      
+                if v_auom3 is not null then
+                v_aqt3:=round(v_bqt/v_cf3,v_round3);
+                end if;
+                      
+                if v_auom4 is not null then
+                v_aqt4:=round(v_bqt/v_cf4,v_round4);
+                end if;
+          
+          end if;
+        -------------------------------
+          if v_on_blur_widget_key='AQT2' then
+          
+                if v_buom is not null then    
+                v_bqt:=round(v_cf2*v_aqt2,10);
+                end if;
+                     
+                if v_auom1 is not null then 
+                v_aqt1:=round(v_bqt/v_cf1,v_round1);
+                end if;
+                    
+                if v_auom3 is not null then 
+                v_aqt3:=round(v_bqt/v_cf3,v_round3);
+                end if;
+                    
+                if v_auom4 is not null then 
+                v_aqt4:=round(v_bqt/v_cf4,v_round4);
+                end if;
+          
+          end if;
+        --------------------------------
+          if v_on_blur_widget_key='AQT3' then
+            
+                if v_buom is not null then
+                v_bqt:=round(v_cf3*v_aqt3,10);
+                end if;
+                    
+                if v_auom1 is not null then
+                v_aqt1:=round(v_bqt/v_cf1,v_round1);
+                end if;
+                    
+                if v_auom2 is not null then
+                v_aqt2:=round(v_bqt/v_cf2,v_round2);
+                end if;
+                    
+                if v_auom4 is not null then
+                v_aqt4:=round(v_bqt/v_cf4,v_round4);
+                end if;
+            
+          end if;
+        ----------
+          if v_on_blur_widget_key='AQT4' then
+            
+                if v_buom is not null then
+                v_bqt:=round(v_cf4*v_aqt4,10);
+                end if;
+                  
+                if v_auom1 is not null then
+                v_aqt1:=round(v_bqt/v_cf1,v_round1);
+                end if;
+                  
+                if v_auom2 is not null then
+                v_aqt2:=round(v_bqt/v_cf2,v_round2);
+                end if;
+                  
+                if v_auom3 is not null then
+                v_aqt3:=round(v_bqt/v_cf3,v_round3);
+                end if;
+
+          end if;
+          --------- 
+          
+       /*   if v_on_blur_widget_key='AFCRATE1' then
+            if v_afcrate1=9 then
+              v_arate1:=9/0;
+            end if;
+          end if;*/
+          
+          
+          if v_on_blur_widget_key='AFCRATE1' then
+            
+           if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+          
+             v_arate1 := round((nvl(v_afcrate1,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+             v_bfcrate:= round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+             v_afcrate2 := round((nvl(v_afcrate1,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate2
+             v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+             v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+              
+             v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+             v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+             v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+             v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4
+           end if;
+
+           if v_on_blur_widget_key='ARATE1' then ---asu local rate
+             
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+              v_afcrate1 := round((nvl(v_arate1,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rate
+              v_bfcrate  := round((nvl(v_arate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_afcrate2 := round((nvl(v_afcrate1,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate2
+              v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+        
+           if v_on_blur_widget_key='BFCRATE' then ---asu local rate
+             
+           if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+              v_afcrate1 := round((nvl(v_bfcrate,0)*nvl(v_cf1,0)),v_fc_decimal_point); -- asu foreign rate
+              v_arate1   := round((nvl(v_afcrate1,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+            
+              v_afcrate2 := round((nvl(v_afcrate1,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate2
+              v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+          end if;
+        
+          if v_on_blur_widget_key='BRATE' then ---asu local rate
+            
+           if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+             v_arate1   := round((nvl(v_brate,0)*nvl(v_cf1,0)),v_lc_decimal_point); -- asu local rate1
+             v_afcrate1 := round((nvl(v_brate,0)/nvl(v_xr_rate,0))*v_cf1,v_fc_decimal_point); -- asu foreign rat 
+              
+             v_afcrate2 := round((nvl(v_afcrate1,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate2
+             v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+             v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+             v_bfcrate  := round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+             v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+             v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+             v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+        
+           if v_on_blur_widget_key='AFCRATE2' then ---asu local rate
+             
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+              v_afcrate1 := round((nvl(v_afcrate2,0)*nvl(v_cf2,0)),v_fc_decimal_point); -- asu foreign rat   
+              v_arate1   := round((nvl(v_afcrate1,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+           
+              v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_bfcrate  := round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+        
+           if v_on_blur_widget_key='ARATE2' then ---asu local rate
+             
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+              v_arate1   := round((nvl(v_arate2,0)*nvl(v_cf2,0)),v_lc_decimal_point); -- asu local rate1  
+              v_afcrate1 := round((nvl(v_afcrate1,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rat   
+          
+              v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_bfcrate  := round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+        
+           if v_on_blur_widget_key='AFCRATE3' then ---asu local rate
+             
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+              v_afcrate1 := round((nvl(v_afcrate3,0)*nvl(v_cf3,0)),v_fc_decimal_point); -- asu foreign rat   
+              v_arate1   := round((nvl(v_afcrate1,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+           
+              v_afcrate2 := round((nvl(v_afcrate1,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_bfcrate  := round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;   
+        
+            if v_on_blur_widget_key='ARATE3' then ---asu local rate
+              
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+               v_arate1   := round((nvl(v_arate3,0)*nvl(v_cf3,0)),v_lc_decimal_point); -- asu local rate1
+               v_afcrate1 := round((nvl(v_arate1,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rat   
+            
+               v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+               v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+               v_bfcrate  := round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+               v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+               v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+               v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+               v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+            end if;
+        
+            if v_on_blur_widget_key='AFCRATE4' then ---asu local rate
+              
+             if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+               v_afcrate1 := round((nvl(v_afcrate4,0)*nvl(v_cf4,0)),v_fc_decimal_point); -- asu foreign rat   
+               v_arate1   := round((nvl(v_afcrate1,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+           
+               v_afcrate2 := round((nvl(v_afcrate1,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate3
+               v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+               v_bfcrate  := round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+               v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+               v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+               v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+               v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+            end if;
+        
+            if v_on_blur_widget_key='ARATE4' then ---asu local rate
+              
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+               v_arate1   := round((nvl(v_arate4,0)*nvl(v_cf4,0)),v_lc_decimal_point); -- asu local rate1
+               v_afcrate1 := round((nvl(v_afcrate1,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rat   
+            
+               v_afcrate3 := round((nvl(v_afcrate1,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+               v_afcrate4 := round((nvl(v_afcrate1,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+               v_bfcrate  := round((nvl(v_afcrate1,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+               v_brate    := round((nvl(v_bfcrate,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+               v_arate2   := round((nvl(v_afcrate2,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+               v_arate3   := round((nvl(v_afcrate3,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+               v_arate4   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+            end if;
+        
+                                              -------- discount rate start --------
+            if v_on_blur_widget_key='AFCRATE1_DISCOUNT' then
+              
+             if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+              if v_disc_type = 'INPUT_PER' then
+                 v_arate1_discount   := nvl(v_afcrate1_discount,0); -- asu local discount rate1
+                 v_bfcrate_discount  := nvl(v_afcrate1_discount,0); -- UM Foreign discount Rate base bfcrate0
+              
+                 v_afcrate2_discount := nvl(v_afcrate1_discount,0); -- asu foreign discount rate2
+                 v_afcrate3_discount := nvl(v_afcrate1_discount,0); -- asu foreign discount rate3
+                 v_afcrate4_discount := nvl(v_afcrate1_discount,0); -- asu foreign discount rate4
+                
+                 v_brate_discount  := nvl(v_bfcrate_discount,0);--um local discount rate
+                 v_arate2_discount := nvl(v_afcrate2_discount,0);--asu local discount rate2
+                 v_arate3_discount := nvl(v_afcrate3_discount,0);--asu local discount rate3
+                 v_arate4_discount := nvl(v_afcrate4_discount,0);--asu local discount rate4
+              else
+                 v_arate1_discount   := round((nvl(v_afcrate1_discount,0)* nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local discount rate1
+                 v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign discount Rate base bfcrate0
+              
+                 v_afcrate2_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign discount rate2
+                 v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign discount rate3
+                 v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign discount rate4
+                
+                 v_brate_discount  := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local discount rate
+                 v_arate2_discount := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local discount rate2
+                 v_arate3_discount := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local discount rate3
+                 v_arate4_discount := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local discount rate4
+             end if;  
+           end if;
+            
+            if v_on_blur_widget_key='ARATE1_DISCOUNT' then ---asu local rate
+              
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+              v_afcrate1_discount := round((nvl(v_arate1_discount,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rate
+              v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_afcrate2_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate2
+              v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_brate_discount    := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4_discount   := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+         
+           if v_on_blur_widget_key='BFCRATE_DISCOUNT' then ---asu local rate
+             
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+              v_afcrate1_discount := round((nvl(v_bfcrate_discount,0)*nvl(v_cf1,0)),v_fc_decimal_point); -- asu foreign rate
+              v_arate1_discount   := round((nvl(v_afcrate1_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+            
+              v_afcrate2_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate2
+              v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_brate_discount    := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4_discount   := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+           
+           if v_on_blur_widget_key='BRATE_DISCOUNT' then ---asu local rate
+             
+            if v_auom1=v_buom then 
+              v_cf1:=1;
+            else v_cf1:=v_cf1;
+            end if;
+            
+             v_arate1_discount   := round((nvl(v_brate_discount,0)*nvl(v_cf1,0)),v_lc_decimal_point); -- asu local rate1
+             v_afcrate1_discount := round((nvl(v_arate1_discount,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rat 
+              
+             v_afcrate2_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate2
+             v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+             v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+             v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+             v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+             v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+             v_arate4_discount   := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+           
+           if v_on_blur_widget_key='AFCRATE2_DISCOUNT' then ---asu local rate
+             
+            if v_auom2=v_buom then 
+              v_cf2:=1;
+            else v_cf2:=v_cf2;
+            end if;
+            
+              v_afcrate1_discount := round((nvl(v_afcrate2_discount,0)*nvl(v_cf2,0)),v_fc_decimal_point); -- asu foreign rat   
+              v_arate1_discount   := round((nvl(v_afcrate1_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+           
+              v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_brate_discount    := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4_discount   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+        
+           if v_on_blur_widget_key='ARATE2_DISCOUNT' then ---asu local rate
+             
+            if v_auom2=v_buom then 
+              v_cf2:=1;
+            else v_cf2:=v_cf2;
+            end if;
+            
+              v_arate1_discount   := round((nvl(v_arate2_discount,0)*nvl(v_cf2,0)),v_lc_decimal_point); -- asu local rate1  
+              v_afcrate1_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rat   
+          
+              v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_brate_discount    := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4_discount   := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;
+           
+           if v_on_blur_widget_key='AFCRATE3_DISCOUNT' then ---asu local rate
+              v_afcrate1_discount := round((nvl(v_afcrate3_discount,0)*nvl(v_cf3,0)),v_fc_decimal_point); -- asu foreign rat   
+              v_arate1_discount   := round((nvl(v_afcrate1_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+           
+              v_afcrate2_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate3
+              v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+              v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+              v_brate_discount   := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+              v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+              v_arate4_discount   := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+           end if;   
+        
+            if v_on_blur_widget_key='ARATE3' then ---asu local rate
+               v_arate1_discount   := round((nvl(v_arate3_discount,0)*nvl(v_cf3,0)),v_lc_decimal_point); -- asu local rate1
+               v_afcrate1_discount := round((nvl(v_arate1_discount,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rat   
+            
+               v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+               v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+               v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+               v_brate_discount    := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+               v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+               v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+               v_arate4_discount   := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+            end if;
+            
+            if v_on_blur_widget_key='AFCRATE4_DISCOUNT' then ---asu local rate
+               v_afcrate1_discount := round((nvl(v_afcrate4_discount,0)*nvl(v_cf4,0)),v_fc_decimal_point); -- asu foreign rat   
+               v_arate1_discount   := round((nvl(v_afcrate1_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local rate1
+           
+               v_afcrate2_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign rate3
+               v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+               v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+               v_brate_discount    := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+               v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+               v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+               v_arate4_discount  := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+            end if;
+        
+            if v_on_blur_widget_key='ARATE4_DISCOUNT' then ---asu local rate
+               v_arate1_discount   := round((nvl(v_arate4_discount,0)*nvl(v_cf4,0)),v_lc_decimal_point); -- asu local rate1
+               v_afcrate1_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign rat   
+            
+               v_afcrate3_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign rate3
+               v_afcrate4_discount := round((nvl(v_afcrate1_discount,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign rate4
+            
+               v_bfcrate_discount  := round((nvl(v_afcrate1_discount,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- UM Foreign Rate base bfcrate0
+            
+               v_brate_discount    := round((nvl(v_bfcrate_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+               v_arate2_discount   := round((nvl(v_afcrate2_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate2
+               v_arate3_discount   := round((nvl(v_afcrate3_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate3
+               v_arate4_discount   := round((nvl(v_afcrate4_discount,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local rate4 
+            end if;
+            
+                                                   -------- Shipping rate start --------
+            if v_on_blur_widget_key='AFCRATE1_SHIPPING' then
+               v_arate1_shipping   := round((nvl(v_afcrate1_shipping,0)* nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local shipping rate1
+               v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign shipping rate base bfcrate0
+              
+               v_afcrate2_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign shipping rate2
+               v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+               v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+                
+               v_brate_shipping  := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+               v_arate2_shipping := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+               v_arate3_shipping := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+               v_arate4_shipping := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4
+           end if;
+            
+            if v_on_blur_widget_key='ARATE1_SHIPPING' then ---asu local rate
+              v_afcrate1_shipping := round((nvl(v_arate1_shipping,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign shipping rate
+              v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+              v_afcrate2_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign shipping rate2
+              v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+              v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+              v_brate_shipping    := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+              v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+              v_arate4_shipping   := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+           end if;
+         
+           if v_on_blur_widget_key='BFCRATE_SHIPPING' then ---asu local rate
+              v_afcrate1_shipping := round((nvl(v_bfcrate_shipping,0)*nvl(v_cf1,0)),v_fc_decimal_point); -- asu foreign shipping rate
+              v_arate1_shipping   := round((nvl(v_afcrate1_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local shipping rate1
+            
+              v_afcrate2_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign shipping rate2
+              v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+              v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+              v_brate_shipping    := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+              v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+              v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+              v_arate4_shipping   := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+           end if;
+           
+           if v_on_blur_widget_key='BRATE_SHIPPING' then ---asu local rate
+             v_arate1_shipping   := round((nvl(v_brate_shipping,0)*nvl(v_cf1,0)),v_lc_decimal_point); -- asu local shipping rate1
+             v_afcrate1_shipping := round((nvl(v_arate1_shipping,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign shipping rate 
+              
+             v_afcrate2_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign shipping rate2
+             v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+             v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+             v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+             v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+             v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+             v_arate4_shipping   := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+           end if;
+           
+           if v_on_blur_widget_key='AFCRATE2_SHIPPING' then ---asu local rate
+              v_afcrate1_shipping := round((nvl(v_afcrate2_shipping,0)*nvl(v_cf2,0)),v_fc_decimal_point); -- asu foreign shipping rate   
+              v_arate1_shipping   := round((nvl(v_afcrate1_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local shipping rate1
+           
+              v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+              v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+              v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+              v_brate_shipping    := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+              v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+              v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+              v_arate4_shipping   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+           end if;
+        
+           if v_on_blur_widget_key='ARATE2_SHIPPING' then ---asu local rate
+              v_arate1_shipping   := round((nvl(v_arate2_shipping,0)*nvl(v_cf2,0)),v_lc_decimal_point); -- asu local rate1  
+              v_afcrate1_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign shipping rate   
+          
+              v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+              v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+              v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+              v_brate_shipping    := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+              v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+              v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+              v_arate4_shipping   := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+           end if;
+           
+           if v_on_blur_widget_key='AFCRATE3_SHIPPING' then ---asu local rate
+              v_afcrate1_shipping := round((nvl(v_afcrate3_shipping,0)*nvl(v_cf3,0)),v_fc_decimal_point); -- asu foreign shipping rate   
+              v_arate1_shipping   := round((nvl(v_afcrate1_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local shipping rate1
+           
+              v_afcrate2_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+              v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+              v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+              v_brate_shipping   := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+              v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+              v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+              v_arate4_shipping   := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+           end if;   
+        
+            if v_on_blur_widget_key='ARATE3_SHIPPING' then ---asu local rate
+               v_arate1_shipping   := round((nvl(v_arate3_shipping,0)*nvl(v_cf3,0)),v_lc_decimal_point); -- asu local shipping rate1
+               v_afcrate1_shipping := round((nvl(v_arate1_shipping,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign shipping rate   
+            
+               v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+               v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+               v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+               v_brate_shipping    := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+               v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+               v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+               v_arate4_shipping   := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+            end if;
+            
+            if v_on_blur_widget_key='AFCRATE4_SHIPPING' then ---asu local rate
+               v_afcrate1_shipping := round((nvl(v_afcrate4_shipping,0)*nvl(v_cf4,0)),v_fc_decimal_point); -- asu foreign shipping rate   
+               v_arate1_shipping   := round((nvl(v_afcrate1_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local shipping rate1
+           
+               v_afcrate2_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+               v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+               v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+               v_brate_shipping    := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+               v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+               v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+               v_arate4_shipping  := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+            end if;
+        
+            if v_on_blur_widget_key='ARATE4_SHIPPING' then ---asu local rate
+               v_arate1_shipping   := round((nvl(v_arate4_shipping,0)*nvl(v_cf4,0)),v_lc_decimal_point); -- asu local shipping rate1
+               v_afcrate1_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign shipping rate   
+            
+               v_afcrate3_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign shipping rate3
+               v_afcrate4_shipping := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign shipping rate4
+            
+               v_bfcrate_shipping  := round((nvl(v_afcrate1_shipping,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base shipping bfcrate0
+            
+               v_brate_shipping    := round((nvl(v_bfcrate_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local shipping rate
+               v_arate2_shipping   := round((nvl(v_afcrate2_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate2
+               v_arate3_shipping   := round((nvl(v_afcrate3_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate3
+               v_arate4_shipping   := round((nvl(v_afcrate4_shipping,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local shipping rate4 
+            end if;
+            
+                                                      -------- MRP rate start --------
+            if v_on_blur_widget_key='AFCRATE1_MRP' then
+               v_arate1_mrp   := round((nvl(v_afcrate1_mrp,0)* nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local mrp rate1
+               v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign mrp rate base bfcrate0
+              
+               v_afcrate2_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign mrp rate2
+               v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+               v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+                
+               v_brate_mrp  := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+               v_arate2_mrp := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+               v_arate3_mrp := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+               v_arate4_mrp := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4
+           end if;
+            
+            if v_on_blur_widget_key='ARATE1_MRP' then ---asu local rate
+              v_afcrate1_mrp := round((nvl(v_arate1_mrp,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign mrp rate
+              v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base  mrp bfcrate0
+            
+              v_afcrate2_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign mrp rate2
+              v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+              v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+              v_brate_mrp    := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+              v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+              v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+              v_arate4_mrp   := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+           end if;
+         
+           if v_on_blur_widget_key='BFCRATE_MRP' then ---asu local rate
+              v_afcrate1_mrp := round((nvl(v_bfcrate_mrp,0)*nvl(v_cf1,0)),v_fc_decimal_point); -- asu foreign mrp rate
+              v_arate1_mrp   := round((nvl(v_afcrate1_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local mrp rate1
+            
+              v_afcrate2_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign mrp rate2
+              v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+              v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+              v_brate_mrp    := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+              v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+              v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+              v_arate4_mrp   := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+           end if;
+           
+           if v_on_blur_widget_key='BRATE_MRP' then ---asu local rate
+             v_arate1_mrp   := round((nvl(v_brate_mrp,0)*nvl(v_cf1,0)),v_lc_decimal_point); -- asu local mrp rate1
+             v_afcrate1_mrp := round((nvl(v_arate1_mrp,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign mrp rate 
+              
+             v_afcrate2_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign mrp rate2
+             v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+             v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+             v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base mrp bfcrate0
+            
+             v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+             v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+             v_arate4_mrp   := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+           end if;
+           
+           if v_on_blur_widget_key='AFCRATE2_MRP' then ---asu local rate
+              v_afcrate1_mrp := round((nvl(v_afcrate2_mrp,0)*nvl(v_cf2,0)),v_fc_decimal_point); -- asu foreign mrp rate   
+              v_arate1_mrp   := round((nvl(v_afcrate1_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local mrp rate1
+           
+              v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+              v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+              v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base mrp bfcrate0
+            
+              v_brate_mrp    := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+              v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+              v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+              v_arate4_mrp   := round((nvl(v_afcrate4,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+           end if;
+        
+           if v_on_blur_widget_key='ARATE2_MRP' then ---asu local rate
+              v_arate1_mrp   := round((nvl(v_arate2_mrp,0)*nvl(v_cf2,0)),v_lc_decimal_point); -- asu local mrp rate1  
+              v_afcrate1_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign mrp rate   
+          
+              v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+              v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+              v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base mrp bfcrate0
+            
+              v_brate_mrp    := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+              v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+              v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+              v_arate4_mrp   := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+           end if;
+           
+           if v_on_blur_widget_key='AFCRATE3_MRP' then ---asu local rate
+              v_afcrate1_mrp := round((nvl(v_afcrate3_mrp,0)*nvl(v_cf3,0)),v_fc_decimal_point); -- asu foreign mrp rate   
+              v_arate1_mrp   := round((nvl(v_afcrate1_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local mrp rate1
+           
+              v_afcrate2_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+              v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+              v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base mrp bfcrate0
+            
+              v_brate_mrp   := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local rate
+              v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+              v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+              v_arate4_mrp   := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+           end if;   
+        
+            if v_on_blur_widget_key='ARATE3_MRP' then ---asu local rate
+               v_arate1_mrp   := round((nvl(v_arate3_mrp,0)*nvl(v_cf3,0)),v_lc_decimal_point); -- asu local mrp rate1
+               v_afcrate1_mrp := round((nvl(v_arate1_mrp,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign mrp rate   
+            
+               v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+               v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+               v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base mrp bfcrate0
+            
+               v_brate_mrp    := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+               v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+               v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+               v_arate4_mrp   := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+            end if;
+            
+            if v_on_blur_widget_key='AFCRATE4_MRP' then ---asu local rate
+               v_afcrate1_mrp := round((nvl(v_afcrate4_mrp,0)*nvl(v_cf4,0)),v_fc_decimal_point); -- asu foreign mrp rate   
+               v_arate1_mrp   := round((nvl(v_afcrate1_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point); -- asu local mrp rate1
+           
+               v_afcrate2_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf2,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+               v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+               v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base mrp bfcrate0
+            
+               v_brate_mrp    := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+               v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+               v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+               v_arate4_mrp  := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+            end if;
+        
+            if v_on_blur_widget_key='ARATE4_MRP' then ---asu local rate
+               v_arate1_mrp   := round((nvl(v_arate4_mrp,0)*nvl(v_cf4,0)),v_lc_decimal_point); -- asu local mrp rate1
+               v_afcrate1_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_xr_rate,0)),v_fc_decimal_point); -- asu foreign mrp rate   
+            
+               v_afcrate3_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf3,0)),v_fc_decimal_point);-- asu foreign mrp rate3
+               v_afcrate4_mrp := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf4,0)),v_fc_decimal_point);-- asu foreign mrp rate4
+            
+               v_bfcrate_mrp  := round((nvl(v_afcrate1_mrp,0)/nvl(v_cf1,0)),v_fc_decimal_point);-- um foreign rate base mrp bfcrate0
+            
+               v_brate_mrp    := round((nvl(v_bfcrate_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--um local mrp rate
+               v_arate2_mrp   := round((nvl(v_afcrate2_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate2
+               v_arate3_mrp   := round((nvl(v_afcrate3_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate3
+               v_arate4_mrp   := round((nvl(v_afcrate4_mrp,0)*nvl(v_xr_rate,0)),v_lc_decimal_point);--asu local mrp rate4 
+            end if;
+        
+         
+                                    ------- asu foreign and local amt -------
+            v_afcamt1 :=  round((nvl(v_aqt1,0)*nvl(v_afcrate1,0)),v_fc_decimal_point);-- asu foreign basic amount
+            v_afcamt2 :=  round((nvl(v_aqt2,0)*nvl(v_afcrate2,0)),v_fc_decimal_point);-- asu foreign basic amount
+            v_afcamt3 :=  round((nvl(v_aqt3,0)*nvl(v_afcrate3,0)),v_fc_decimal_point);-- asu foreign basic amount
+            v_afcamt4 :=  round((nvl(v_aqt4,0)*nvl(v_afcrate4,0)),v_fc_decimal_point);-- asu foreign basic amount
+            
+            v_aamt1   := round((nvl(v_aqt1,0)*nvl(v_arate1,0)),v_lc_decimal_point);--asu local basic amount
+            v_aamt2   := round((nvl(v_aqt2,0)*nvl(v_arate2,0)),v_lc_decimal_point);--asu local basic amount
+            v_aamt3   := round((nvl(v_aqt3,0)*nvl(v_arate3,0)),v_lc_decimal_point);--asu local basic amount
+            v_aamt4   := round((nvl(v_aqt4,0)*nvl(v_arate4,0)),v_lc_decimal_point);--asu local basic amount
+            
+                                      ------- bsu foreign and local amt -------
+            v_bfcamt := round((nvl(v_bqt,0)*nvl(v_bfcrate,0)),v_fc_decimal_point);-- um foreign basic amount
+            v_bamt := round((nvl(v_bqt,0)*nvl(v_brate,0)),v_lc_decimal_point);-- um local basic amount
+     
+             /*  v_json_amt_th := 'select '||''''||v_entry_seq||''''||' entry_seq,'||''''||v_auom1||''''||' amt_cal_uom,
+                                     '||''''||v_aqt1||''''||' amt_cal_qty,'||''''||v_afcrate1||''''||' amt_cal_fc_rate,
+                                     '||''''||v_arate1||''''||' amt_cal_lc_rate,'||''''||v_afcamt1||''''||' basic_fc_amt,
+                                     '||''''||v_aamt1||''''||' basic_lc_amt 
+                               from dual'; 
+            
+        */
+            
+           begin                   
+               select h.amt_cal_uom 
+                 into v_amt_cal_uom 
+                 from json_amt_th h 
+                where h.uu_seq_id = p_uu_seq_id;                       
+            exception when others then
+               v_amt_cal_uom := null;
+            end;
+            
+            
+            if v_on_blur_widget_key = 'AMT_CAL_UOM' and v_auom1 <> v_amt_cal_uom then 
+               
+              
+               v_json_amt_th := 'select '||''''||v_idx||''''||' idx,'||''''||v_entry_seq||''''||' entry_seq,'||''''||v_buom||''''||' amt_cal_uom,
+                                        '||''''||v_bqt||''''||' amt_cal_qty,'||''''||v_bfcrate||''''||' amt_cal_fc_rate,
+                                        '||''''||v_brate||''''||' amt_cal_lc_rate,'||''''||v_bfcamt||''''||' basic_fc_amt,
+                                        '||''''||v_bamt||''''||' basic_lc_amt 
+                               from dual'; 
+                               
+               update json_amt_th h
+                 set h.idx       = v_idx, 
+                     h.entry_seq       = v_entry_seq,            
+                     h.amt_cal_uom     = v_buom, 
+                     h.amt_cal_qty     = v_bqt,
+                     h.amt_cal_fc_rate = v_bfcrate, 
+                     h.amt_cal_lc_rate = v_brate,
+                     h.basic_fc_amt    = v_bfcamt,  
+                     h.basic_lc_amt    = v_bamt 
+              where h.uu_seq_id =p_uu_Seq_id; 
+        
+            else
+                  v_json_amt_th := 'select '||''''||v_idx||''''||' idx,'||''''||v_entry_seq||''''||' entry_seq,'||''''||v_auom1||''''||' amt_cal_uom,
+                                     '||''''||v_aqt1||''''||' amt_cal_qty,'||''''||v_afcrate1||''''||' amt_cal_fc_rate,
+                                     '||''''||v_arate1||''''||' amt_cal_lc_rate,'||''''||v_afcamt1||''''||' basic_fc_amt,
+                                     '||''''||v_aamt1||''''||' basic_lc_amt 
+                               from dual';
+                               
+                update json_amt_th h
+                 set h.idx       = v_idx, 
+                     h.entry_seq       = v_entry_seq,           
+                     h.amt_cal_uom     = v_auom1,
+                     h.amt_cal_qty     = v_aqt1,
+                     h.amt_cal_fc_rate = v_afcrate1, 
+                     h.amt_cal_lc_rate = v_arate1,
+                     h.basic_fc_amt    = v_afcamt1,  
+                     h.basic_lc_amt    = v_aamt1
+              where h.uu_seq_id =p_uu_Seq_id; 
+                
+                                
+            end if;
+              
+           /* if v_on_blur_widget_key = 'AQT2' then 
+              
+               v_json_amt_th := 'select '||''''||v_entry_seq||''''||' entry_seq,'||''''||v_auom2||''''||' amt_cal_uom,
+                                        '||''''||v_bqt||''''||' amt_cal_qty,'||''''||v_bfcrate||''''||' amt_cal_fc_rate,
+                                        '||''''||v_brate||''''||' amt_cal_lc_rate,'||''''||v_bfcamt||''''||' basic_fc_amt,
+                                        '||''''||v_bamt||''''||' basic_lc_amt 
+                               from dual';      
+              
+            end if;
+              */
+              
+             
+       
+     
+        insert into json_all_amt_cal j
+             (uu_seq_id,aqt1,aqt2,aqt3,aqt4,
+              afcrate1,afcrate2,afcrate3,afcrate4,
+              arate1,arate2,arate3,arate4,
+              afcamt1,afcamt2,afcamt3,afcamt4,
+              aamt1,aamt2,aamt3,aamt4,
+              cf1,cf2,cf3,cf4,
+              bqt,bfcrate,brate,bfcamt,bamt,
+              bfcrate_discount,brate_discount,bfcrate_shipping,brate_shipping,bfcrate_mrp,brate_mrp,
+              afcrate1_discount,afcrate2_discount,afcrate3_discount,afcrate4_discount,
+              arate1_discount,arate2_discount,arate3_discount,arate4_discount,
+              afcrate1_shipping,afcrate2_shipping,afcrate3_shipping,afcrate4_shipping,
+              arate1_shipping,arate2_shipping,arate3_shipping,arate4_shipping,
+              afcrate1_mrp,afcrate2_mrp,afcrate3_mrp,afcrate4_mrp,
+              arate1_mrp,arate2_mrp,arate3_mrp,arate4_mrp) values
+              (p_uu_seq_id,v_aqt1,v_aqt2,v_aqt3,v_aqt4,
+               v_afcrate1,v_afcrate2,v_afcrate3,v_afcrate4,v_arate1,v_arate2,v_arate3,v_arate4,
+               v_afcamt1,v_afcamt2,v_afcamt3,v_afcamt4,
+               v_aamt1,v_aamt2,v_aamt3,v_aamt4,
+               v_cf1,v_cf2,v_cf3,v_cf4,
+               v_bqt,v_bfcrate,v_brate,v_bfcamt,v_bamt,v_bfcrate_discount,
+               v_brate_discount,v_bfcrate_shipping,v_brate_shipping,v_bfcrate_mrp,v_brate_mrp,
+               v_afcrate1_discount,v_afcrate2_discount,v_afcrate3_discount,v_afcrate4_discount,
+               v_arate1_discount,v_arate2_discount,v_arate3_discount,v_arate4_discount,
+               v_afcrate1_shipping,v_afcrate2_shipping,v_afcrate3_shipping,v_afcrate4_shipping,
+               v_arate1_shipping,v_arate2_shipping,v_arate3_shipping,v_arate4_shipping,
+               v_afcrate1_mrp,v_afcrate2_mrp,v_afcrate3_mrp,v_afcrate4_mrp,
+               v_arate1_mrp,v_arate2_mrp,v_arate3_mrp,v_arate4_mrp);
+               
+               
+         /*add by @piyush
+           add json_pur_ord_tb_v instead of json_tb.
+           on date 25-10-2025*/      
+          update json_tb b
+             set (aqt1,aqt2,aqt3,aqt4,
+              afcrate1,afcrate2,afcrate3,afcrate4,
+              arate1,arate2,arate3,arate4,
+              afcamt1,afcamt2,afcamt3,afcamt4,
+              aamt1,aamt2,aamt3,aamt4,
+              cf1,cf2,cf3,cf4,
+              bqt,bfcrate,brate,bfcamt,bamt,
+              bfcrate_discount,brate_discount,bfcrate_shipping,brate_shipping,bfcrate_mrp,brate_mrp,
+              afcrate1_discount,afcrate2_discount,afcrate3_discount,afcrate4_discount,
+              arate1_discount,arate2_discount,arate3_discount,arate4_discount,
+              afcrate1_shipping,afcrate2_shipping,afcrate3_shipping,afcrate4_shipping,
+              arate1_shipping,arate2_shipping,arate3_shipping,arate4_shipping,
+              afcrate1_mrp,afcrate2_mrp,afcrate3_mrp,afcrate4_mrp,
+              arate1_mrp,arate2_mrp,arate3_mrp,arate4_mrp)  = 
+              
+             ( select v_aqt1,v_aqt2,v_aqt3,v_aqt4,
+               v_afcrate1,v_afcrate2,v_afcrate3,v_afcrate4,v_arate1,v_arate2,v_arate3,v_arate4,
+               v_afcamt1,v_afcamt2,v_afcamt3,v_afcamt4,
+               v_aamt1,v_aamt2,v_aamt3,v_aamt4,
+               v_cf1,v_cf2,v_cf3,v_cf4,
+               v_bqt,v_bfcrate,v_brate,v_bfcamt,v_bamt,v_bfcrate_discount,
+               v_brate_discount,v_bfcrate_shipping,v_brate_shipping,v_bfcrate_mrp,v_brate_mrp,
+               v_afcrate1_discount,v_afcrate2_discount,v_afcrate3_discount,v_afcrate4_discount,
+               v_arate1_discount,v_arate2_discount,v_arate3_discount,v_arate4_discount,
+               v_afcrate1_shipping,v_afcrate2_shipping,v_afcrate3_shipping,v_afcrate4_shipping,
+               v_arate1_shipping,v_arate2_shipping,v_arate3_shipping,v_arate4_shipping,
+               v_afcrate1_mrp,v_afcrate2_mrp,v_afcrate3_mrp,v_afcrate4_mrp,
+               v_arate1_mrp,v_arate2_mrp,v_arate3_mrp,v_arate4_mrp
+               from dual)
+        where b.uu_seq_id = p_uu_seq_id;
+       /* and exists (select 1 from json_status_tb a
+                    where a.uu_seq_id=b.uu_seq_id
+                    and a.entry_seq=b.entry_seq);*/
+               
+     for z in (select d.widget_key
+               from ui_data d
+              where exists (select 1
+                              from ui_box c
+                             where c.page_id = v_page_id
+                               and c.box_widget_key in ('SKU_INFO','ASU_INFO')
+                               and c.box_id = d.box_id)
+              and lower(d.widget_key) in ('aqt1','aqt2','aqt3','aqt4','afcrate1','afcrate2','afcrate3','afcrate4','arate1','arate2','arate3',
+                                   'arate4','afcamt1','afcamt2','afcamt3','afcamt4','aamt1','aamt2','aamt3','aamt4','cf1','cf2','cf3','cf4',
+                                   'bqt','bfcrate','brate','bfcamt','bamt','bfcrate_discount','brate_discount','bfcrate_shipping','brate_shipping','bfcrate_mrp',
+                                   'brate_mrp','afcrate1_discount','afcrate2_discount','afcrate3_discount','afcrate4_discount','arate1_discount','arate2_discount','arate3_discount',
+                                   'arate4_discount','afcrate1_shipping','afcrate2_shipping','afcrate3_shipping','afcrate4_shipping','arate1_shipping','arate2_shipping',
+                                   'arate3_shipping','arate4_shipping','afcrate1_mrp','afcrate2_mrp','afcrate3_mrp','afcrate4_mrp','arate1_mrp','arate2_mrp','arate3_mrp','arate4_mrp'))   
+     loop
+       v_widget_key_str := v_widget_key_str||','||z.widget_key;
+     end loop; 
+  
+    v_widget_key_str := rtrim(v_widget_key_str,',');          
+                      
+                                 
+                                 
+     v_select:='select uu_seq_id,'||v_widget_key_str||' from json_all_amt_cal a where a.uu_seq_id='||''''||p_uu_seq_id||''''||'';
+       
+     
+      pkg_raw_agent.controller(p_uu_seq_id,'JSON_TB_V',v_select,null);
+      pkg_raw_agent.controller(p_uu_seq_id,'JSON_AMT_TH_V',v_json_amt_th,null);
+      /*
+      pkg_raw_agent.controller(p_uu_seq_id,'JSON_RETURN_TABLES','SELECT ''JSON_AMT_TB'' ALL_ROW , ''JSON_AMT_TH,JSON_TB'' CURRENT_ROW 
+                                         FROM DUAL',null);
+     
+      */
+     /* update json_tb h
+         set h.reqd_valid_bqt = v_entry_seq,           
+       where h.uu_seq_id =p_uu_Seq_id; */
+       
+     /* begin
+        select b.bqt,b.reqd_valid_bqt
+          into v_bqt,v_reqd_valid_bqt
+          from json_tb b 
+         where b.uu_seq_id = p_uu_seq_id ;
+      exception when others then
+        v_bqt := null; v_reqd_valid_bqt := null;
+      end;          
+      
+      if nvl(v_bqt,0) > nvl(v_reqd_valid_bqt,0) then 
+        pkg_raw_agent.status(p_uu_seq_id,'RED','UM Quantity '||v_bqt||' should not be greater than Required Valid Quantity '||v_reqd_valid_bqt||' .');
+        raise v_exception_common;
+      end if;
+      */
+      
+        /*add by @piyush
+           add json_pur_ord_th_v instead of json_tb.
+           add json_pur_ord_tb_v instead of json_tb.
+           on date 25-10-2025*/ 
+      for i in (select a.pur_req_entry_id,a.pur_req_revid,a.pur_req_entry_seq,a.pur_rfq_entry_id,a.pur_rfq_revid,a.pur_rfq_entry_seq,
+                               a.pur_quot_entry_id,a.pur_quot_revid,a.pur_quot_entry_seq,a.pur_cont_entry_id,a.pur_cont_revid,a.pur_cont_entry_seq,
+                               a.entry_id,h.entry_id_prefix,a.bqt
+                          from json_pur_ord_th_v h,json_pur_ord_tb_v a 
+                         where h.uu_seq_id = a.uu_seq_id
+                           and a.uu_seq_id=p_uu_seq_id) 
+              loop
+                 global_dd_for_transaction_from.check_balance_required(p_uu_seq_id,i.pur_req_entry_id,i.pur_req_revid,i.pur_req_entry_seq,
+                                        i.pur_rfq_entry_id,i.pur_rfq_revid,i.pur_rfq_entry_seq,
+                                        i.pur_quot_entry_id,i.pur_quot_revid,i.pur_quot_entry_seq,
+                                        i.pur_cont_entry_id,i.pur_cont_revid,i.pur_cont_entry_seq,
+                                        i.entry_id,i.entry_id_prefix,i.bqt);
+                               
+                 select count(*) into v_red_count from raw_response_b2f where uu_seq_id=p_uu_seq_id and json_key_type='RED';
+                     
+                 if v_red_count>0 then
+                    raise v_exception_common ;
+                 end if;
+              end loop;
+              
+       amount_calculation.amt_calculation(p_uu_seq_id);
+        --util_pkg.go_item(p_uu_seq_id); 
+        
+       util_pkg.go_item_amount_cal(p_uu_seq_id); 
+        
+        
+        
+        pkg_raw_agent.status(p_uu_seq_id,'NO_MESSAGE',v_msg); 
+     end;
+
+    exception 
+      when v_exception_common then 
+        v_sqlerrm_value:=substr(sqlerrm,1,4000);
+        pkg_raw_agent.status(p_uu_seq_id,'RED',' get_row_cal '||v_sqlerrm_value);    
+      when others then 
+         v_sqlerrm_value:=substr(sqlerrm,1,4000);
+        pkg_raw_agent.status(p_uu_seq_id,'RED',' get_row_cal '||v_sqlerrm_value);    
+    end get_row_cal;
